@@ -1,84 +1,84 @@
 # Twister Controller for MPC Live III
 
-Lua controller script для MIDI Fighter Twister, использующий официальный Custom Controller Scripts API из MPC OS 3.11+. Альтернатива LD_PRELOAD аддонам (mjx-mpc-twister), которые ломаются при каждом обновлении MPC OS.
+Lua controller script for MIDI Fighter Twister using the official Custom Controller Scripts API from MPC OS 3.11+. Alternative to LD_PRELOAD addons (mjx-mpc-twister) that break with every MPC OS update.
 
-## Возможности
+## Features
 
-### Q-Links (адаптивный маппинг)
+### Q-Links (adaptive mapping)
 
-16 энкодеров Twister мапятся на Q-Links MPC. Маппинг адаптируется под текущий экран MPC:
+16 Twister encoders map to MPC Q-Links. Mapping adapts to the current MPC screen:
 
-| Экран | Активные кнобы | Маппинг |
-|-------|----------------|---------|
-| **Main Mode** | 0-15 (все) | Row-major, снизу вверх |
-| **Track Mixer** | 8-15 (нижний ряд) | Row-major, снизу вверх |
+| Screen | Active encoders | Mapping |
+|--------|----------------|---------|
+| **Main Mode** | 0-15 (all) | Row-major, bottom to top |
+| **Track Mixer** | 8-15 (bottom row) | Row-major, bottom to top |
 
-На экранах, где не все кнобы активны (например, Track Mixer показывает только 8 ручек), неактивные кнобы на Twister отключаются — LED гаснет, поворот игнорируется.
+On screens where not all encoders are active (e.g., Track Mixer shows only 8 knobs), inactive encoders on Twister are disabled — LED turns off, rotation is ignored.
 
-### Sends (Shift-режим)
+### Sends (Shift mode)
 
-Бонус: 16 энкодеров управляют **Send 1-4 для треков 0-3**.
+Bonus: 16 encoders control **Send 1-4 for tracks 0-3**.
 
-Активируется нажатием на кноб Twister (Shift Encoder Toggle). После нажатия кноб переключается на 5й MIDI канал и управляет Sends:
+Activated by pressing a Twister knob (Shift Encoder Toggle). After pressing, the knob switches to the 5th MIDI channel and controls Sends:
 
 ```
-Кноб 0  → Track 0, Send 1
-Кноб 1  → Track 1, Send 1
-Кноб 2  → Track 2, Send 1
-Кноб 3  → Track 3, Send 1
-Кноб 4  → Track 0, Send 2
+Knob 0  → Track 0, Send 1
+Knob 1  → Track 1, Send 1
+Knob 2  → Track 2, Send 1
+Knob 3  → Track 3, Send 1
+Knob 4  → Track 0, Send 2
 ...
-Кноб 15 → Track 3, Send 4
+Knob 15 → Track 3, Send 4
 ```
 
-LED ring на Twister показывает текущее значение Send.
+LED ring on Twister shows the current Send value.
 
-## Установка
+## Installation
 
-### Требования
+### Requirements
 
-- MPC Live III с MPC OS 3.11+
+- MPC Live III with MPC OS 3.11+
 - MIDI Fighter Twister
-- SSH доступ к MPC (Developer mode ON)
+- SSH access to MPC (Developer mode ON)
 
-### Шаги
+### Steps
 
-1. Клонировать репозиторий:
+1. Clone the repository:
 ```bash
 git clone <repo-url>
 cd ./twister-controller
 ```
 
-2. Настроить конфигурацию:
+2. Configure:
 ```bash
 cp .env.example .env
-# Отредактировать .env под свои настройки
+# Edit .env with your settings
 ```
 
-3. Установить:
+3. Install:
 ```bash
 ./install.sh -i
 ```
 
-4. Подключить Twister по USB к MPC. Скрипт загрузится автоматически.
+4. Connect Twister via USB to MPC. The script will load automatically.
 
-### Удаление
+### Uninstall
 
 ```bash
 ./install.sh -u
 ```
 
-### Проверка статуса
+### Check status
 
 ```bash
 ./install.sh -s
 ```
 
-## Конфигурация
+## Configuration
 
 ### `.env`
 
-Локальные настройки установщика:
+Local installer settings:
 
 ```bash
 MPC_HOST="root@<MPC_IP>"
@@ -87,29 +87,29 @@ TARGET_DIR="/nvme/MPC Documents/Devices/Twister"
 
 ### `twister.lua`
 
-Конфигурация скрипта в начале файла:
+Script configuration at the top of the file:
 
 ```lua
 local CONFIG = {
     DEBUG = false,          -- Debug logging (true/false)
     QLINK = {
-        CHANNEL = 0,        -- MIDI channel для Q-Links
+        CHANNEL = 0,        -- MIDI channel for Q-Links
         CC = {0, 15}        -- CC range [start, end]
     },
     SEND = {
-        CHANNEL = 4,        -- MIDI channel для Sends
+        CHANNEL = 4,        -- MIDI channel for Sends
         CC = {0, 15}        -- CC range [start, end]
     },
-    NUM_TRACKS = 4,         -- Количество треков для Sends
-    NUM_SENDS = 4,          -- Количество сендов на трек
-    TIMER_INTERVAL = 100,   -- Интервал обновления LED (ms)
-    LED_MODE = 127          -- Режим LED: 127 = точки, 0 = цвет
+    NUM_TRACKS = 4,         -- Number of tracks for Sends
+    NUM_SENDS = 4,          -- Number of sends per track
+    TIMER_INTERVAL = 100,   -- LED update interval (ms)
+    LED_MODE = 127          -- LED mode: 127 = dots, 0 = color
 }
 ```
 
 ### `twister.ini`
 
-Конфигурация устройства для MPC:
+Device configuration for MPC:
 
 ```ini
 [Device]
@@ -120,22 +120,22 @@ model=Midi Fighter Twister
 input=Midi Fighter Twister MIDI 1,Midi Fighter Twister MIDI 1
 ```
 
-## Разработка
+## Development
 
-### Добавление нового экрана
+### Adding a new screen
 
-1. Включить `DEBUG = true` в `twister.lua`
-2. Переключиться на новый экран в MPC
-3. Проверить логи: `journalctl -u acvs -f | grep "Screen changed"`
-4. Записать название экрана (например, "Sample Edit")
-5. Повернуть кноб 0, посмотреть какая Q-Link меняется на экране
-6. Повторить для всех кнобов
-7. Добавить маппинг в функцию `twister_to_qlink()`:
+1. Enable `DEBUG = true` in `twister.lua`
+2. Switch to the new screen in MPC
+3. Check logs: `journalctl -u acvs -f | grep "Screen changed"`
+4. Note the screen name (e.g., "Sample Edit")
+5. Turn knob 0, see which Q-Link changes on the screen
+6. Repeat for all knobs
+7. Add mapping to the `twister_to_qlink()` function:
 
 ```lua
 local function twister_to_qlink(encoder_idx)
     if current_screen == "Sample Edit" then
-        -- Новый маппинг
+        -- New mapping
         return ...
     elseif current_screen == "Track Mixer" then
         -- ...
@@ -143,45 +143,45 @@ local function twister_to_qlink(encoder_idx)
 end
 ```
 
-### Тестирование
+### Testing
 
 ```bash
-# Установить изменения
+# Install changes
 ./install.sh -i
 
-# Смотреть логи в реальном времени
+# Watch logs in real-time
 ssh root@<MPC_IP> 'journalctl -u acvs -f'
 ```
 
-## Структура проекта
+## Project structure
 
 ```
 twister-controller/
-├── .env.example     # Шаблон конфигурации
-├── .env             # Локальные настройки (gitignored)
+├── .env.example     # Configuration template
+├── .env             # Local settings (gitignored)
 ├── .gitignore
-├── README.md        # Этот файл
+├── README.md        # This file
 ├── twister.lua      # Controller script
-├── twister.ini      # Конфигурация устройства
-└── install.sh       # Установщик/удалитель
+├── twister.ini      # Device configuration
+└── install.sh       # Installer/uninstaller
 ```
 
-## Как это работает
+## How it works
 
-1. MPC загружает `twister.ini` из `/nvme/MPC Documents/Devices/Twister/`
-2. MPC находит `twister.lua` и вызывает `OnLoad()`
-3. Скрипт регистрирует MIDI CC для обоих каналов (QLINK и SEND)
-4. Скрипт слушает изменения экрана через `mpc.engineMode.CurrentMode:listen()`
-5. При повороте кноба Twister отправляет CC на соответствующем канале
-6. Скрипт получает CC в `HandleMIDICC()`, определяет текущий экран, мапит кноб на Q-Link
-7. Таймер каждые 100ms опрашивает значения Q-Links/Sends и обновляет LED ring на Twister
+1. MPC loads `twister.ini` from `/nvme/MPC Documents/Devices/Twister/`
+2. MPC finds `twister.lua` and calls `OnLoad()`
+3. Script registers MIDI CC for both channels (QLINK and SEND)
+4. Script listens to screen changes via `mpc.engineMode.CurrentMode:listen()`
+5. When turning a Twister knob, it sends CC on the corresponding channel
+6. Script receives CC in `HandleMIDICC()`, determines current screen, maps knob to Q-Link
+7. Timer polls Q-Links/Sends values every 100ms and updates LED ring on Twister
 
-## Ссылки
+## Links
 
 - [MIDI Fighter Twister](https://www.midifighter.com/#Twister)
 - [MPC Controller Scripts API](https://github.com/open-mpc/mpc-controllers)
 - [MPC OS 3.11 Release Notes](https://www.akaipro.com/mpc-release-notes/)
 
-## Лицензия
+## License
 
 MIT
