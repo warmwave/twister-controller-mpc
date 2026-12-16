@@ -81,7 +81,7 @@ cp .env.example .env
 Локальные настройки установщика:
 
 ```bash
-MPC_HOST="root@192.168.1.116"
+MPC_HOST="root@<MPC_IP>"
 TARGET_DIR="/nvme/MPC Documents/Devices/Twister"
 ```
 
@@ -150,7 +150,7 @@ end
 ./install.sh -i
 
 # Смотреть логи в реальном времени
-ssh root@192.168.1.116 'journalctl -u acvs -f'
+ssh root@<MPC_IP> 'journalctl -u acvs -f'
 ```
 
 ## Структура проекта
