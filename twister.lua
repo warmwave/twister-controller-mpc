@@ -34,17 +34,14 @@ local function debug_log(msg)
     end
 end
 
-local function on_screen_change(mode)
-    current_screen = mode
-    debug_log("Screen changed to: " .. mode)
-end
-
 local function twister_to_qlink(encoder_idx)
     if current_screen == "Track Mixer" then
-        -- Track Mixer: только кнобы 8-15, снизу вверх
-        -- Кноб 8 → Q-Link 15, кноб 15 → Q-Link 8
-        if encoder_idx >= 8 then
-            return 23 - encoder_idx  -- 23-8=15, 23-15=8
+        -- Track Mixer: нижний ряд (кнобы 13-16 = idx 12-15) → Q-Links 0-3 (Volume, Pan, Mute, Solo)
+        -- третий ряд (кнобы 9-12 = idx 8-11) → Q-Links 4-7 (Send 1-4)
+        if encoder_idx >= 12 then
+            return encoder_idx - 12  -- 12→0, 13→1, 14→2, 15→3
+        elseif encoder_idx >= 8 then
+            return encoder_idx - 4   -- 8→4, 9→5, 10→6, 11→7
         else
             return -1  -- не маппится
         end
@@ -57,13 +54,51 @@ local function twister_to_qlink(encoder_idx)
     end
 end
 
+local function register_qlink_mapping()
+    -- Remove old mappings
+    for cc = CONFIG.QLINK.CC[1], CONFIG.QLINK.CC[2] do
+        twister.mappings.controlSurface.qlinks.RemoveAbsoluteCCToQLink(CONFIG.QLINK.CHANNEL, cc)
+    end
+    
+    -- Register new mappings based on current screen
+    for cc = CONFIG.QLINK.CC[1], CONFIG.QLINK.CC[2] do
+        local qlink_idx = twister_to_qlink(cc - CONFIG.QLINK.CC[1])
+        if qlink_idx >= 0 then
+            twister.mappings.controlSurface.qlinks.AddAbsoluteCCToQLink(CONFIG.QLINK.CHANNEL, cc, qlink_idx)
+        end
+    end
+end
+
+local function force_led_update()
+    -- Reset all LED values to force immediate update
+    for i = 0, 15 do
+        prev_led_values[i] = -1
+    end
+end
+
 local function set_led_ring_mode(encoder, mode)
     -- CC 80-95 на канале 1 (MIDI channel 2) устанавливает режим LED ring
     -- mode: 127 = multi-point (dots), 0 = single (color)
     local cc = 80 + encoder
     local value = mode
-    twister.midiOut.SendMIDICC(0, cc, value, 0)
+    twister.midiOut.SendMIDICC(1, cc, value, 0)
     debug_log("Set LED ring mode for encoder " .. encoder .. " to " .. (mode == 127 and "multi" or "single"))
+end
+
+local function on_screen_change(mode)
+    current_screen = mode
+    debug_log("Screen changed to: " .. mode)
+    
+    -- Re-register Q-Link mapping for new screen
+    register_qlink_mapping()
+    
+    -- Re-set LED ring mode on screen change
+    for i = 0, 15 do
+        set_led_ring_mode(i, CONFIG.LED_MODE)
+    end
+    
+    -- Reset LED values to force update on screen change
+    force_led_update()
 end
 
 local function get_send_value(track_idx, send_idx)
@@ -189,11 +224,8 @@ function twister.OnLoad()
         set_led_ring_mode(i, CONFIG.LED_MODE)
     end
     
-    -- Normal mode: Q-Links 0-15 (канал CONFIG.QLINK.CHANNEL)
-    for cc = CONFIG.QLINK.CC[1], CONFIG.QLINK.CC[2] do
-        local qlink_idx = twister_to_qlink(cc - CONFIG.QLINK.CC[1])
-        twister.mappings.controlSurface.qlinks.AddAbsoluteCCToQLink(CONFIG.QLINK.CHANNEL, cc, qlink_idx)
-    end
+    -- Register Q-Link mapping (will be re-registered on screen change)
+    register_qlink_mapping()
     
     -- Регистрируем CC для скрипта (оба канала)
     for cc = CONFIG.QLINK.CC[1], CONFIG.QLINK.CC[2] do
